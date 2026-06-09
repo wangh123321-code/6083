@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { monthlyRanking } from '../stores/posts';
+  import { monthlyRanking, weeklyRanking } from '../stores/posts';
   import { formatNumber } from '../utils/format';
 
   function getMedalEmoji(index: number): string {
@@ -44,6 +44,39 @@
       {/each}
     {/if}
   </div>
+
+  <div class="ranking-header weekly-header">
+    <span class="ranking-icon">🎖️</span>
+    <h3>周跑量勋章榜</h3>
+  </div>
+
+  <div class="ranking-list">
+    {#if $weeklyRanking.length === 0}
+      <div class="empty-state">
+        <p>本周还没有跑步记录，快来打卡吧！</p>
+      </div>
+    {:else}
+      {#each $weeklyRanking as user, index}
+        <div class="ranking-item" class:top-three={index < 3}>
+          <span class="rank-number">{getMedalEmoji(index)}</span>
+          <img src={user.userAvatar} alt={user.userName} class="user-avatar" />
+          <div class="user-info">
+            <span class="user-name">
+              {user.userName}
+              {#if user.badge.level !== 'none'}
+                <span class="badge-inline">{user.badge.icon}</span>
+              {/if}
+            </span>
+            <span class="user-stats">近7天 {user.totalDistance.toFixed(1)}km · {user.badge.label}</span>
+          </div>
+          <div class="distance-info">
+            <span class="distance-value">{user.totalDistance.toFixed(1)}</span>
+            <span class="distance-unit">公里</span>
+          </div>
+        </div>
+      {/each}
+    {/if}
+  </div>
 </div>
 
 <style scoped>
@@ -62,6 +95,10 @@
     margin-bottom: 16px;
     padding-bottom: 12px;
     border-bottom: 1px solid var(--border-color);
+  }
+
+  .weekly-header {
+    margin-top: 20px;
   }
 
   .ranking-icon {
@@ -128,6 +165,13 @@
     font-size: 14px;
     color: var(--text-primary);
     font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .badge-inline {
+    font-size: 14px;
   }
 
   .user-stats {

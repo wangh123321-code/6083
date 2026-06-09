@@ -13,6 +13,7 @@
   import NewPostNotice from './components/NewPostNotice.svelte';
 
   let newPostCount = 0;
+  let latestBadgeChange: string | null = null;
   let virtualScrollRef: VirtualScroll;
   let showBackToTop = false;
 
@@ -24,13 +25,17 @@
     currentTheme = $theme;
   }
 
-  function handleQueueChange(count: number) {
-    newPostCount = count;
+  function handleQueueChange(info: { count: number; badgeChangeText: string | null }) {
+    newPostCount = info.count;
+    if (info.badgeChangeText) {
+      latestBadgeChange = info.badgeChangeText;
+    }
   }
 
   function handleFlushAndScroll() {
     realtimeService.flushQueue();
     newPostCount = 0;
+    latestBadgeChange = null;
     if (virtualScrollRef) {
       virtualScrollRef.scrollToTop();
     }
@@ -86,7 +91,7 @@
     </div>
   </header>
 
-  <NewPostNotice newCount={newPostCount} on:click={handleFlushAndScroll} />
+  <NewPostNotice newCount={newPostCount} badgeChangeText={latestBadgeChange} on:click={handleFlushAndScroll} />
 
   <main class="app-main">
     <div class="main-content">

@@ -1,15 +1,21 @@
 import { generateRandomPost } from '../utils/mockData';
-import { prependPost, retryPendingActions } from '../stores/posts';
+import { prependPost, retryPendingActions, getBadgeForUser, getPosts } from '../stores/posts';
+import { getBadgeChangeText, getBadgeLevel } from '../utils/badge';
 import type { Post } from '../types';
+
+interface QueueChangeInfo {
+  count: number;
+  badgeChangeText: string | null;
+}
 
 class RealtimeService {
   private postInterval: number | null = null;
   private retryInterval: number | null = null;
   private isRunning = false;
   private queuedPosts: Post[] = [];
-  private onQueueChange: ((count: number) => void) | null = null;
+  private onQueueChange: ((info: QueueChangeInfo) => void) | null = null;
 
-  start(onQueueChangeCallback?: (count: number) => void) {
+  start(onQueueChangeCallback?: (info: QueueChangeInfo) => void) {
     if (this.isRunning) return;
 
     this.isRunning = true;
@@ -19,8 +25,14 @@ class RealtimeService {
       if (Math.random() > 0.4) {
         const newPost = generateRandomPost();
         this.queuedPosts.push(newPost);
+
+        const badgeChange = this.detectBadgeChange(newPost);
+
         if (this.onQueueChange) {
-          this.onQueueChange(this.queuedPosts.length);
+          this.onQueueChange({
+            count: this.queuedPosts.length,
+            badgeChangeText: badgeChange
+          });
         }
       }
     }, 5000);
@@ -28,6 +40,20 @@ class RealtimeService {
     this.retryInterval = window.setInterval(() => {
       retryPendingActions();
     }, 10000);
+  }
+
+  private detectBadgeChange(newPost: Post): string | null {
+    const oldBadge = getBadgeForUser(newPost.userId);
+
+    const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
+    const allPosts = getPosts();
+    const userWeeklyDistance = allPosts
+      .filter(p => p.userId === newPost.userId && p.createdAt >= weekAgo)
+      .reduce((sum, p) => sum + p.runningData.distance, 0);
+    const newWeeklyDistance = userWeeklyDistance + newPost.runningData.distance;
+
+    const newBadgeLevel = getBadgeLevel(newWeeklyDistance);
+    return getBadgeChangeText(oldBadge.level, newBadgeLevel);
   }
 
   flushQueue() {
@@ -41,7 +67,7 @@ class RealtimeService {
     }
 
     if (this.onQueueChange) {
-      this.onQueueChange(0);
+      this.onQueueChange({ count: 0, badgeChangeText: null });
     }
   }
 
@@ -52,7 +78,7 @@ class RealtimeService {
   clearQueue() {
     this.queuedPosts = [];
     if (this.onQueueChange) {
-      this.onQueueChange(0);
+      this.onQueueChange({ count: 0, badgeChangeText: null });
     }
   }
 

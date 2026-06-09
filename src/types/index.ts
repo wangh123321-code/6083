@@ -64,6 +64,30 @@ export interface ThemeState {
   isDark: boolean;
 }
 
+export enum BadgeLevel {
+  None = 'none',
+  Bronze = 'bronze',
+  Silver = 'silver',
+  Gold = 'gold',
+  Diamond = 'diamond'
+}
+
+export interface BadgeInfo {
+  level: BadgeLevel;
+  weeklyDistance: number;
+  label: string;
+  icon: string;
+}
+
+export interface RankingUser {
+  userId: string;
+  userName: string;
+  userAvatar: string;
+  totalDistance: number;
+  runs: number;
+  badge: BadgeInfo;
+}
+
 export interface PendingAction {
   id: string;
   type: 'like' | 'comment' | 'flower' | 'post';

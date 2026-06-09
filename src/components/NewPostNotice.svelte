@@ -1,5 +1,6 @@
 <script lang="ts">
   export let newCount: number;
+  export let badgeChangeText: string | null = null;
 
   function handleClick() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -10,6 +11,9 @@
   <button class="new-post-notice" on:click={handleClick}>
     <span class="pulse-dot"></span>
     <span>有 {newCount} 条新动态，点击查看</span>
+    {#if badgeChangeText}
+      <span class="badge-change">{badgeChangeText}</span>
+    {/if}
     <span class="arrow">↑</span>
   </button>
 {/if}
@@ -35,6 +39,10 @@
     z-index: 100;
     animation: slideDown 0.3s ease;
     transition: transform 0.2s, box-shadow 0.2s;
+    max-width: 90vw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .new-post-notice:hover {
@@ -59,6 +67,7 @@
     background: white;
     border-radius: 50%;
     animation: pulse 1.5s infinite;
+    flex-shrink: 0;
   }
 
   @keyframes pulse {
@@ -72,9 +81,18 @@
     }
   }
 
+  .badge-change {
+    font-size: 12px;
+    padding: 2px 8px;
+    background: rgba(255, 255, 255, 0.25);
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+
   .arrow {
     font-size: 16px;
     animation: bounce 1s infinite;
+    flex-shrink: 0;
   }
 
   @keyframes bounce {

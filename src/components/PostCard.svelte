@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { addComment, toggleLike, toggleFlower } from '../stores/posts';
+  import { addComment, toggleLike, toggleFlower, weeklyBadgeMap } from '../stores/posts';
   import { formatTimeAgo, formatDuration, formatNumber } from '../utils/format';
   import type { Post } from '../types';
 
@@ -8,6 +8,8 @@
   let commentText = '';
   let showImageModal = false;
   let modalImage = '';
+
+  $: badge = $weeklyBadgeMap.get(post.userId);
 
   function handleLike() {
     toggleLike(post.id);
@@ -39,7 +41,12 @@
   <header class="post-header">
     <img src={post.userAvatar} alt={post.userName} class="avatar" />
     <div class="user-info">
-      <span class="user-name">{post.userName}</span>
+      <span class="user-name">
+        {post.userName}
+        {#if badge && badge.level !== 'none'}
+          <span class="badge-tag" title="{badge.label} · 近7天{badge.weeklyDistance.toFixed(1)}km">{badge.icon} {badge.label}</span>
+        {/if}
+      </span>
       <span class="post-time">{formatTimeAgo(post.createdAt)}</span>
     </div>
     {#if post.isOptimistic}
@@ -191,6 +198,22 @@
     font-weight: 600;
     color: var(--text-primary);
     font-size: 15px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .badge-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--primary-light);
+    color: var(--primary-color);
+    white-space: nowrap;
   }
 
   .post-time {

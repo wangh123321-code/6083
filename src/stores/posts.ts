@@ -1,5 +1,6 @@
 import { writable, derived, get } from 'svelte/store';
-import type { Post, Comment, PendingAction } from '../types';
+import type { Post, Comment, PendingAction, BadgeInfo, RankingUser } from '../types';
+import { computeBadge, NONE_BADGE } from '../utils/badge';
 
 const STORAGE_KEY = 'running_club_posts';
 const PENDING_KEY = 'running_club_pending';
@@ -343,5 +344,70 @@ export const monthlyRanking = derived(posts, ($posts) => {
     .sort((a, b) => b.totalDistance - a.totalDistance)
     .slice(0, 10);
 });
+
+function buildWeeklyUserStats($posts: Post[]) {
+  const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
+  const userStats = new Map<
+    string,
+    { userId: string; userName: string; userAvatar: string; totalDistance: number; runs: number }
+  >();
+
+  $posts.forEach((post) => {
+    if (post.createdAt >= weekAgo) {
+      const existing = userStats.get(post.userId);
+      if (existing) {
+        existing.totalDistance += post.runningData.distance;
+        existing.runs += 1;
+      } else {
+        userStats.set(post.userId, {
+          userId: post.userId,
+          userName: post.userName,
+          userAvatar: post.userAvatar,
+          totalDistance: post.runningData.distance,
+          runs: 1
+        });
+      }
+    }
+  });
+
+  return userStats;
+}
+
+export const weeklyBadgeMap = derived(posts, ($posts): Map<string, BadgeInfo> => {
+  const userStats = buildWeeklyUserStats($posts);
+  const badgeMap = new Map<string, BadgeInfo>();
+
+  $posts.forEach((post) => {
+    if (badgeMap.has(post.userId)) return;
+    const stats = userStats.get(post.userId);
+    if (stats) {
+      badgeMap.set(post.userId, computeBadge(stats.totalDistance));
+    } else {
+      badgeMap.set(post.userId, NONE_BADGE);
+    }
+  });
+
+  return badgeMap;
+});
+
+export const weeklyRanking = derived(posts, ($posts): RankingUser[] => {
+  const userStats = buildWeeklyUserStats($posts);
+
+  return Array.from(userStats.values())
+    .map((stats) => ({
+      ...stats,
+      badge: computeBadge(stats.totalDistance)
+    }))
+    .sort((a, b) => b.totalDistance - a.totalDistance)
+    .slice(0, 10);
+});
+
+export function getBadgeForUser(userId: string): BadgeInfo {
+  return get(weeklyBadgeMap).get(userId) || NONE_BADGE;
+}
+
+export function getPosts(): Post[] {
+  return get(posts);
+}
 
 export { posts, pendingActions };
