@@ -1,12 +1,16 @@
 <script lang="ts">
   import { addPost } from '../stores/posts';
-  import { compressImage, validateImageFile, formatFileSize } from '../utils/imageCompressor';
+  import { compressImage, validateImageFile, formatFileSize, getBase64Size } from '../utils/imageCompressor';
   import { formatPace } from '../utils/format';
   import type { RunningData } from '../types';
+
+  import { createEventDispatcher } from 'svelte';
+  const dispatch = createEventDispatcher();
 
   let content = '';
   let images: string[] = [];
   let imageFiles: File[] = [];
+  let imageSizeLabels: string[] = [];
   let isExpanded = false;
   let isUploading = false;
   let uploadError = '';
@@ -42,8 +46,17 @@
         }
 
         const compressed = await compressImage(file);
+        const compressedSize = getBase64Size(compressed);
+        const maxBytes = 200 * 1024;
+
+        if (compressedSize > maxBytes) {
+          uploadError = `图片压缩后仍有 ${formatFileSize(compressedSize)}，超过 200KB 限制，请选择更小的图片`;
+          continue;
+        }
+
         images.push(compressed);
         imageFiles.push(file);
+        imageSizeLabels.push(formatFileSize(compressedSize));
       }
     } catch (err) {
       uploadError = '图片处理失败，请重试';
@@ -57,6 +70,7 @@
   function removeImage(index: number) {
     images.splice(index, 1);
     imageFiles.splice(index, 1);
+    imageSizeLabels.splice(index, 1);
   }
 
   function handleSubmit(e: Event) {
@@ -92,6 +106,7 @@
     content = '';
     images = [];
     imageFiles = [];
+    imageSizeLabels = [];
     isExpanded = false;
     showRunningData = false;
     distance = 10;
@@ -99,6 +114,8 @@
     avgHeartRate = 140;
     calories = 600;
     elevation = 50;
+
+    dispatch('published');
   }
 
   function toggleExpand() {
@@ -135,6 +152,7 @@
           {#each images as image, index}
             <div class="image-preview-item">
               <img src={image} alt="预览" class="preview-image" />
+              <span class="image-size-label">{imageSizeLabels[index] || ''}</span>
               <button type="button" class="remove-image" on:click={() => removeImage(index)}>×</button>
             </div>
           {/each}
@@ -152,7 +170,7 @@
             hidden
           />
           <span class="upload-icon">📷</span>
-          <span>{isUploading ? '上传中...' : '上传图片'}</span>
+          <span>{isUploading ? '上传中...' : '上传图片 (≤200KB)'}</span>
         </label>
 
         <button
@@ -202,14 +220,6 @@
               <input type="number" step="1" min="0" bind:value={elevation} />
             </label>
           </div>
-        </div>
-      {/if}
-
-      {#if imageFiles.length > 0}
-        <div class="file-info">
-          {#each imageFiles as file}
-            <span class="file-size">{file.name}: {formatFileSize(file.size)}</span>
-          {/each}
         </div>
       {/if}
 
@@ -328,6 +338,18 @@
     object-fit: cover;
   }
 
+  .image-size-label {
+    position: absolute;
+    bottom: 4px;
+    left: 4px;
+    padding: 2px 8px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    font-size: 11px;
+    border-radius: 4px;
+    pointer-events: none;
+  }
+
   .remove-image {
     position: absolute;
     top: 4px;
@@ -437,20 +459,6 @@
     background: var(--hover-bg) !important;
     color: var(--primary-color) !important;
     font-weight: 600;
-  }
-
-  .file-info {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .file-size {
-    font-size: 12px;
-    color: var(--text-secondary);
-    background: var(--data-bg);
-    padding: 4px 8px;
-    border-radius: 4px;
   }
 
   .submit-row {

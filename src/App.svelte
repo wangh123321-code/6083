@@ -13,8 +13,8 @@
   import NewPostNotice from './components/NewPostNotice.svelte';
 
   let newPostCount = 0;
-  let lastScrollTop = 0;
-  let scrollContainer: HTMLElement;
+  let virtualScrollRef: VirtualScroll;
+  let showBackToTop = false;
 
   let currentFilteredPosts: typeof $filteredPosts = [];
   let currentTheme: typeof $theme;
@@ -24,24 +24,24 @@
     currentTheme = $theme;
   }
 
-  function handleNewPost() {
-    if (scrollContainer && scrollContainer.scrollTop > 100) {
-      newPostCount++;
-    }
+  function handleQueueChange(count: number) {
+    newPostCount = count;
   }
 
-  function handleScroll() {
-    if (scrollContainer && scrollContainer.scrollTop < 100) {
-      newPostCount = 0;
-    }
-    lastScrollTop = scrollContainer?.scrollTop || 0;
-  }
-
-  function scrollToTop() {
-    if (scrollContainer) {
-      scrollContainer.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+  function handleFlushAndScroll() {
+    realtimeService.flushQueue();
     newPostCount = 0;
+    if (virtualScrollRef) {
+      virtualScrollRef.scrollToTop();
+    }
+  }
+
+  function handlePostPublished() {
+    requestAnimationFrame(() => {
+      if (virtualScrollRef) {
+        virtualScrollRef.scrollToTop();
+      }
+    });
   }
 
   onMount(() => {
@@ -61,18 +61,11 @@
       loadPosts(initialPosts);
     }
 
-    realtimeService.start(handleNewPost);
-
-    if (scrollContainer) {
-      scrollContainer.addEventListener('scroll', handleScroll);
-    }
+    realtimeService.start(handleQueueChange);
   });
 
   onDestroy(() => {
     realtimeService.stop();
-    if (scrollContainer) {
-      scrollContainer.removeEventListener('scroll', handleScroll);
-    }
   });
 </script>
 
@@ -93,12 +86,12 @@
     </div>
   </header>
 
-  <NewPostNotice newCount={newPostCount} on:click={scrollToTop} />
+  <NewPostNotice newCount={newPostCount} on:click={handleFlushAndScroll} />
 
   <main class="app-main">
     <div class="main-content">
       <div class="feed-column">
-        <CreatePost />
+        <CreatePost on:published={handlePostPublished} />
         <FilterBar />
 
         <div class="feed-stats">
@@ -108,9 +101,14 @@
           {/if}
         </div>
 
-        <div class="virtual-scroll-wrapper" bind:this={scrollContainer}>
+        <div class="virtual-scroll-wrapper">
           {#if currentFilteredPosts.length > 0}
-            <VirtualScroll items={currentFilteredPosts} itemHeight={420} buffer={8} />
+            <VirtualScroll
+              bind:this={virtualScrollRef}
+              items={currentFilteredPosts}
+              itemHeight={420}
+              buffer={8}
+            />
           {:else}
             <div class="empty-state">
               <div class="empty-icon">🏃‍♂️</div>
@@ -164,8 +162,8 @@
   </main>
 
   {#if newPostCount > 0}
-    <button class="back-to-top" on:click={scrollToTop}>
-      <span>↑ 回到顶部</span>
+    <button class="back-to-top" on:click={handleFlushAndScroll}>
+      <span>↑ {newPostCount} 条新动态</span>
     </button>
   {/if}
 </div>
@@ -287,8 +285,6 @@
   .virtual-scroll-wrapper {
     height: calc(100vh - 380px);
     min-height: 500px;
-    overflow-y: auto;
-    scroll-behavior: smooth;
   }
 
   .empty-state {

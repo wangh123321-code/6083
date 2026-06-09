@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, onDestroy, afterUpdate } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
   import type { Post } from '../types';
   import PostCard from './PostCard.svelte';
 
@@ -10,8 +10,6 @@
   let containerElement: HTMLElement;
   let scrollTop = 0;
   let containerHeight = 0;
-  let visibleStart = 0;
-  let visibleEnd = 0;
 
   $: visibleCount = Math.ceil(containerHeight / itemHeight) + buffer * 2;
   $: startIndex = Math.max(0, Math.floor(scrollTop / itemHeight) - buffer);
@@ -30,6 +28,16 @@
     }
   }
 
+  export function scrollToTop() {
+    if (containerElement) {
+      containerElement.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  export function isAtTop(): boolean {
+    return containerElement ? containerElement.scrollTop < 100 : true;
+  }
+
   let resizeObserver: ResizeObserver | null = null;
 
   onMount(() => {
@@ -46,10 +54,6 @@
       resizeObserver.disconnect();
     }
     window.removeEventListener('resize', updateContainerHeight);
-  });
-
-  afterUpdate(() => {
-    updateContainerHeight();
   });
 </script>
 
@@ -71,7 +75,6 @@
     overflow-y: auto;
     overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
-    scroll-behavior: smooth;
   }
 
   .virtual-scroll-container::-webkit-scrollbar {
@@ -103,7 +106,6 @@
     left: 0;
     right: 0;
     will-change: transform;
-    contain: content;
   }
 
   .virtual-item {

@@ -69,6 +69,8 @@ function getBase64Size(base64: string): number {
   return (base64Length * 3) / 4 - padding;
 }
 
+export { getBase64Size };
+
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return bytes + ' B';
   if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
